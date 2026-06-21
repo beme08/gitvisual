@@ -1,0 +1,9 @@
+---
+import StarsTreemap from "../components/StarsTreemap.astro";
+import defaultData from "../data/stars-beme08.json";
+import "../styles/global.css";
+import Layout from "../layouts/Layout.astro";
+---
+<Layout title="gitvis — visual github stars" user={defaultData.user} count={defaultData.count}>
+  <StarsTreemap data={defaultData} initialUser={defaultData.user} initialSource="static" />
+</Layout>

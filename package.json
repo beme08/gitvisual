@@ -1,0 +1,30 @@
+{
+  "name": "gitvis",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Visual treemap of your GitHub starred repos",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "fetch:stars": "node scripts/fetch-stars.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "^9.1.3",
+    "@octokit/auth-oauth-app": "^8.0.1",
+    "@octokit/rest": "^21.1.1",
+    "astro": "^5.1.5",
+    "d3-hierarchy": "^3.1.2",
+    "d3-scale": "^4.0.2",
+    "d3-scale-chromatic": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/d3-hierarchy": "^3.1.7",
+    "@types/d3-scale": "^4.0.8",
+    "@types/d3-scale-chromatic": "^3.0.3",
+    "typescript": "^5.7.3"
+  }
+}

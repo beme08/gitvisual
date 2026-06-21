@@ -1,0 +1,170 @@
+---
+interface Props {
+  title: string;
+  user: string;
+  count: number;
+}
+const { title, user, count } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>{title}</title>
+    <meta
+      name="description"
+      content={`An interactive treemap of ${user}'s ${count} starred GitHub repositories.`}
+    />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">▦</span>
+        <a href="/">gitvis</a>
+      </div>
+      <div class="auth-area">
+        <a
+          id="load-mine"
+          class="btn btn-primary"
+          hidden
+          href="#"
+          role="button">Load my stars</a
+        >
+        <a
+          id="signed-in-label"
+          class="signed-in"
+          hidden
+          aria-live="polite"
+        ></a>
+        <a id="sign-in" class="btn" href="/api/auth/login">Sign in with GitHub</a>
+        <a id="sign-out" class="btn btn-ghost" href="/api/auth/logout" hidden>Sign out</a>
+      </div>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <span>
+        Open source · <a href="https://github.com/beme08/gitvis">beme08/gitvis</a>
+      </span>
+    </footer>
+
+    <script>
+      // Check session state on load and toggle the header buttons accordingly.
+      (async () => {
+        try {
+          const r = await fetch("/api/auth/me", { credentials: "include" });
+          if (!r.ok) return;
+          const data = (await r.json()) as { user: string | null };
+          if (data.user) {
+            (document.getElementById("sign-in") as HTMLAnchorElement).hidden = true;
+            (document.getElementById("sign-out") as HTMLAnchorElement).hidden = false;
+            (document.getElementById("load-mine") as HTMLAnchorElement).hidden = false;
+            (document.getElementById("signed-in-label") as HTMLSpanElement).hidden = false;
+            (document.getElementById("signed-in-label") as HTMLSpanElement).textContent =
+              `Signed in as ${data.user}`;
+          }
+        } catch {
+          /* noop */
+        }
+      })();
+
+      document.getElementById("load-mine")?.addEventListener("click", async (e) => {
+        e.preventDefault();
+        const btn = e.currentTarget as HTMLAnchorElement;
+        btn.textContent = "Loading…";
+        try {
+          const r = await fetch("/api/stars/me", { credentials: "include" });
+          if (!r.ok) {
+            const txt = await r.text();
+            btn.textContent = txt || "Failed to load";
+            return;
+          }
+          const data = await r.json();
+          const g = (window as any).__gitvis;
+          if (g?.setData) g.setData(data);
+          btn.textContent = "Load my stars";
+        } catch (err) {
+          btn.textContent = "Network error";
+        }
+      });
+    </script>
+  </body>
+</html>
+
+<style>
+  .site-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.9rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    font-size: 1.1rem;
+  }
+  .brand a {
+    color: var(--text);
+    text-decoration: none;
+  }
+  .logo {
+    color: var(--accent);
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+  .auth-area {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  .signed-in {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  main {
+    padding: 1.25rem;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .site-footer {
+    padding: 1.5rem 1.25rem;
+    color: var(--muted);
+    text-align: center;
+    font-size: 0.85rem;
+  }
+  .site-footer a {
+    color: var(--muted);
+  }
+  .btn {
+    display: inline-block;
+    padding: 0.4rem 0.85rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+    background: var(--chip-bg);
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .btn:hover {
+    border-color: var(--accent);
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+  .btn-ghost {
+    background: transparent;
+  }
+</style>
