@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { exchangeCodeForToken } from "../../../server/oauth";
+import { getOAuthCallbackUrl, useSecureCookies } from "../../../server/config";
 import {
   consumeOAuthState,
   createSession,
@@ -26,19 +27,20 @@ export const GET: APIRoute = async ({ request, url, cookies, redirect }) => {
   const cookieState = cookies.get(OAUTH_STATE_COOKIE)?.value;
   cookies.delete(OAUTH_STATE_COOKIE, { path: "/" });
 
-  if (!cookieState || cookieState !== state || !consumeOAuthState(state)) {
+  const codeVerifier = cookieState === state ? consumeOAuthState(state) : null;
+  if (!cookieState || cookieState !== state || !codeVerifier) {
     return new Response("Invalid OAuth state. Please try signing in again.", {
       status: 400,
     });
   }
 
   try {
-    const callbackUrl = `${url.origin}/api/auth/callback`;
-    const { token, login } = await exchangeCodeForToken(code, callbackUrl);
+    const callbackUrl = getOAuthCallbackUrl(request);
+    const { token, login } = await exchangeCodeForToken(code, codeVerifier, callbackUrl);
     const sessionId = createSession(token, login);
     cookies.set(SESSION_COOKIE_NAME, signSessionId(sessionId), {
       httpOnly: true,
-      secure: import.meta.env.PROD,
+      secure: useSecureCookies(request),
       sameSite: "lax",
       path: "/",
       maxAge: SESSION_COOKIE_MAX_AGE,

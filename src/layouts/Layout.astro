@@ -12,11 +12,20 @@ const { title, user, count } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0b0e14" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{title}</title>
     <meta
       name="description"
       content={`An interactive treemap of ${user}'s ${count} starred GitHub repositories.`}
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="gitvis — map your GitHub stars" />
+    <meta
+      property="og:description"
+      content="Turn your saved GitHub repositories into an interactive treemap."
+    />
+    <meta name="twitter:card" content="summary" />
   </head>
   <body>
     <header class="site-header">
@@ -54,6 +63,50 @@ const { title, user, count } = Astro.props;
     <script>
       // Check session state on load and toggle the header buttons accordingly.
       (async () => {
+        const loadButton = document.getElementById("load-mine") as HTMLAnchorElement;
+        const statusLabel = document.getElementById("signed-in-label") as HTMLSpanElement;
+        let loadInFlight = false;
+
+        const applyData = (data: unknown) => {
+          const gitvis = (window as any).__gitvis;
+          if (gitvis?.setData) {
+            gitvis.setData(data);
+            return;
+          }
+          window.addEventListener(
+            "gitvis:ready",
+            () => (window as any).__gitvis?.setData?.(data),
+            { once: true },
+          );
+        };
+
+        const loadStars = async () => {
+          if (loadInFlight) return;
+          loadInFlight = true;
+          loadButton.textContent = "Loading…";
+          loadButton.setAttribute("aria-disabled", "true");
+          try {
+            const response = await fetch("/api/stars/me", { credentials: "include" });
+            if (!response.ok) {
+              statusLabel.textContent = (await response.text()) || "Failed to load stars";
+              return;
+            }
+            applyData(await response.json());
+            loadButton.textContent = "Refresh stars";
+          } catch {
+            statusLabel.textContent = "Network error while loading stars";
+          } finally {
+            loadInFlight = false;
+            loadButton.removeAttribute("aria-disabled");
+            if (loadButton.textContent === "Loading…") loadButton.textContent = "Load my stars";
+          }
+        };
+
+        loadButton.addEventListener("click", (event) => {
+          event.preventDefault();
+          void loadStars();
+        });
+
         try {
           const r = await fetch("/api/auth/me", { credentials: "include" });
           if (!r.ok) return;
@@ -61,35 +114,15 @@ const { title, user, count } = Astro.props;
           if (data.user) {
             (document.getElementById("sign-in") as HTMLAnchorElement).hidden = true;
             (document.getElementById("sign-out") as HTMLAnchorElement).hidden = false;
-            (document.getElementById("load-mine") as HTMLAnchorElement).hidden = false;
-            (document.getElementById("signed-in-label") as HTMLSpanElement).hidden = false;
-            (document.getElementById("signed-in-label") as HTMLSpanElement).textContent =
-              `Signed in as ${data.user}`;
+            loadButton.hidden = false;
+            statusLabel.hidden = false;
+            statusLabel.textContent = `Signed in as ${data.user}`;
+            await loadStars();
           }
         } catch {
           /* noop */
         }
       })();
-
-      document.getElementById("load-mine")?.addEventListener("click", async (e) => {
-        e.preventDefault();
-        const btn = e.currentTarget as HTMLAnchorElement;
-        btn.textContent = "Loading…";
-        try {
-          const r = await fetch("/api/stars/me", { credentials: "include" });
-          if (!r.ok) {
-            const txt = await r.text();
-            btn.textContent = txt || "Failed to load";
-            return;
-          }
-          const data = await r.json();
-          const g = (window as any).__gitvis;
-          if (g?.setData) g.setData(data);
-          btn.textContent = "Load my stars";
-        } catch (err) {
-          btn.textContent = "Network error";
-        }
-      });
     </script>
   </body>
 </html>
@@ -101,7 +134,8 @@ const { title, user, count } = Astro.props;
     justify-content: space-between;
     padding: 0.9rem 1.25rem;
     border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(14px);
     position: sticky;
     top: 0;
     z-index: 20;
@@ -126,6 +160,10 @@ const { title, user, count } = Astro.props;
     display: flex;
     gap: 0.5rem;
     align-items: center;
+  }
+  .btn[hidden],
+  .signed-in[hidden] {
+    display: none;
   }
   .signed-in {
     color: var(--muted);
@@ -166,5 +204,20 @@ const { title, user, count } = Astro.props;
   }
   .btn-ghost {
     background: transparent;
+  }
+  @media (max-width: 600px) {
+    .site-header {
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+    .auth-area {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .signed-in {
+      flex-basis: 100%;
+      order: 3;
+      text-align: right;
+    }
   }
 </style>

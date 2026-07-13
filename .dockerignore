@@ -1,0 +1,12 @@
+.astro
+.env
+.env.*
+.git
+.github
+.idea
+.vscode
+data-cache
+dist
+docs
+node_modules
+npm-debug.log*

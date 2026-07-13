@@ -8,31 +8,45 @@
 
 ## Reporting a vulnerability
 
-Please **do not** open a public issue for security problems. Email <shkumbin@example.com> (replace with the maintainer's actual address before going public) with a description and reproduction steps. We'll respond within 72 hours.
+Please **do not** open a public issue for security problems. Use the
+repository's **Security → Report a vulnerability** form. If private
+vulnerability reporting is not available, contact the maintainer through their
+GitHub profile to request a private channel before sharing exploit details.
 
-## OAuth threat model
+## GitHub App threat model
 
 ### What gitvis does
 
-- Requests only the `read:user` OAuth scope. This is the **minimum** scope required to call `GET /user/starred` and `GET /user` for the signed-in user.
-- Never requests `repo`, `public_repo`, `read:org`, `delete_repo`, `workflow`, or any write scope.
-- Stores the access token only on the server, keyed by an opaque session id. The token never reaches the browser, never enters `localStorage`, and is never logged.
+- Requests no repository, organization, or account data permissions, then reads only the authorized account's publicly visible stars. The app does not require repository installation.
+- Never requests repository, organization, code, issue, workflow, administration, or write permissions.
+- Stores expiring user and refresh tokens only on the server, keyed by an opaque session id. Tokens never reach the browser, never enter `localStorage`, and are never logged.
+- Requires user-to-server token expiration and rotates a token if it approaches expiry.
+- Protects the authorization-code flow with both a one-time `state` value and PKCE (`S256`). OAuth state expires after 10 minutes.
+- Uses the configured `APP_ORIGIN` for the callback URL instead of trusting the incoming request host in production.
+- Keeps sessions in memory for one hour and caches fetched stars for 60 seconds. Both disappear when the server restarts.
 
 ### What you should do as a user
 
-- Before signing in, verify the OAuth consent screen shows only `read:user` (and your GitHub username, no orgs).
+- Before authorizing, verify the GitHub App requests no repository, organization, or account data permissions.
 - To revoke gitvis's access to your account at any time, visit <https://github.com/settings/applications> and revoke the application.
-- Use HTTPS in production. The session cookie is marked `Secure` in production builds.
+- Use HTTPS in production. The session cookie is marked `Secure` when `APP_ORIGIN` uses HTTPS.
 
 ### What a self-hoster is responsible for
 
-- Keep `OAUTH_CLIENT_SECRET` and `SESSION_SECRET` out of version control. Use environment variables on your host.
-- Set a strong `SESSION_SECRET` (32+ random bytes). The app refuses to start in production without one.
+- Keep `GITHUB_APP_CLIENT_SECRET` and `SESSION_SECRET` out of version control. Use the hosting provider's secret store.
+- Set `APP_ORIGIN` to the exact public HTTPS origin and configure the matching GitHub callback URL.
+- Set a strong `SESSION_SECRET` (32+ random characters). `/api/health/ready` refuses readiness without one.
 - If you deploy more than one instance, replace the in-memory session store in `src/server/session.ts` with a shared store (Redis, KV) so sessions work across instances. The v1 in-memory store does not.
 - Keep Node and dependencies up to date.
 
 ### What gitvis does NOT do
 
 - It does not write to your GitHub account, ever.
-- It does not request scopes that would let it read your private repos, your orgs, or your gists.
+- It does not request permissions that would let it read private repositories, organizations, code, issues, or gists.
 - It does not track you, set cookies for analytics, or call third-party services beyond `api.github.com`.
+
+## Current limitations
+
+- The public MVP is intentionally single-instance. Restarts invalidate sessions.
+- Refresh throttling is per session and in memory; it is not a distributed abuse-prevention system.
+- The content security policy currently permits inline scripts and styles required by the Astro-rendered page. It still blocks framing, plugins, and third-party script origins.
