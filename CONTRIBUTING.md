@@ -1,12 +1,12 @@
 # Contributing
 
-Thanks for your interest in making gitvis better. This document covers the basics.
+Thanks for your interest in making GitVisual better. This document covers the basics.
 
 ## Development setup
 
 ```bash
 git clone https://github.com/beme08/gitvisual
-cd gitvis
+cd gitvisual
 npm ci
 npm run dev
 ```
