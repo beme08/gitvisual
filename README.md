@@ -2,7 +2,9 @@
 
 > An interactive treemap of your GitHub starred repositories — finally see what you've been saving.
 
-![demo](docs/demo.png)
+![GitVisual showing beme08's public GitHub stars](docs/current-stars.jpg)
+
+_GitVisual rendering the current public starred repositories for `beme08`._
 
 ## What it does
 
