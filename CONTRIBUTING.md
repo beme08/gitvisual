@@ -5,7 +5,7 @@ Thanks for your interest in making gitvis better. This document covers the basic
 ## Development setup
 
 ```bash
-git clone https://github.com/beme08/gitvis
+git clone https://github.com/beme08/gitvisual
 cd gitvis
 npm ci
 npm run dev
