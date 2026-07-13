@@ -34,6 +34,12 @@ export interface ActiveFilters {
   search: string;
 }
 
+interface RepoTreeRoot {
+  children: Repo[];
+}
+
+type RepoTreeNode = RepoTreeRoot | Repo;
+
 const COLOR_PALETTE: ReadonlyArray<string> = [
   ...schemeTableau10,
   "#9c7556",
@@ -61,23 +67,23 @@ export function computeLayout(
 ): LayoutRect[] {
   if (data.repos.length === 0 || width <= 0 || height <= 0) return [];
 
-  const root = hierarchy<Repo>({ name: "root" } as unknown as Repo)
-    .sum(() => 0)
-    .sort((a, b) => (b.data?.stargazers_count ?? 0) - (a.data?.stargazers_count ?? 0));
-
-  const valueByName = new Map<string, number>();
-  for (const r of data.repos) {
-    valueByName.set(r.full_name, Math.log10(Math.max(1, r.stargazers_count)) + 1);
-  }
-  root
-    .sum((d) => (d === (root.data as unknown as Repo) ? 0 : valueByName.get(d.full_name) ?? 0))
+  const root = hierarchy<RepoTreeNode>(
+    { children: data.repos },
+    (node) => ("children" in node ? node.children : undefined)
+  )
+    .sum((node) =>
+      "stargazers_count" in node
+        ? Math.log10(Math.max(1, node.stargazers_count)) + 1
+        : 0
+    )
     .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
 
-  const tm = treemap<Repo>().size([width, height]).paddingInner(2).round(true);
-  tm(root);
+  const tm = treemap<RepoTreeNode>().size([width, height]).paddingInner(2).round(true);
+  const laidOutRoot = tm(root);
 
   const out: LayoutRect[] = [];
-  root.leaves().forEach((leaf) => {
+  laidOutRoot.leaves().forEach((leaf) => {
+    if ("children" in leaf.data) return;
     const repo = leaf.data;
     out.push({
       repo,
