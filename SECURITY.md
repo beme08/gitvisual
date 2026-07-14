@@ -21,7 +21,7 @@ GitHub profile to request a private channel before sharing exploit details.
 - Never requests repository, organization, code, issue, workflow, administration, or write permissions.
 - Stores expiring user and refresh tokens only on the server, keyed by an opaque session id. Tokens never reach the browser, never enter `localStorage`, and are never logged.
 - Requires user-to-server token expiration and rotates a token if it approaches expiry.
-- Protects the authorization-code flow with both a one-time `state` value and PKCE (`S256`). OAuth state expires after 10 minutes.
+- Protects the authorization-code flow with a short-lived signed `state` cookie and PKCE (`S256`). The verifier stays in the HttpOnly cookie so an authorization in progress survives a server restart; it expires after 10 minutes.
 - Uses the configured `APP_ORIGIN` for the callback URL instead of trusting the incoming request host in production.
 - Keeps sessions in memory for one hour and caches fetched stars for 60 seconds. Both disappear when the server restarts.
 

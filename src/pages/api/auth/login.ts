@@ -16,8 +16,8 @@ export const GET: APIRoute = async ({ request, cookies, redirect }) => {
       { status: 503, headers: { "content-type": "text/plain" } }
     );
   }
-  const { state, codeChallenge } = newOAuthRequest();
-  cookies.set(OAUTH_STATE_COOKIE, state, {
+  const { state, codeChallenge, cookieValue } = newOAuthRequest();
+  cookies.set(OAUTH_STATE_COOKIE, cookieValue, {
     httpOnly: true,
     secure: useSecureCookies(request),
     sameSite: "lax",

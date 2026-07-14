@@ -24,11 +24,11 @@ export const GET: APIRoute = async ({ request, url, cookies, redirect }) => {
     return new Response("Missing code or state", { status: 400 });
   }
 
-  const cookieState = cookies.get(OAUTH_STATE_COOKIE)?.value;
+  const oauthRequest = cookies.get(OAUTH_STATE_COOKIE)?.value;
   cookies.delete(OAUTH_STATE_COOKIE, { path: "/" });
 
-  const codeVerifier = cookieState === state ? consumeOAuthState(state) : null;
-  if (!cookieState || cookieState !== state || !codeVerifier) {
+  const codeVerifier = oauthRequest ? consumeOAuthState(state, oauthRequest) : null;
+  if (!codeVerifier) {
     return new Response("Invalid OAuth state. Please try signing in again.", {
       status: 400,
     });

@@ -1,9 +1,9 @@
 /**
  * In-memory session store. GitHub App user and refresh tokens never leave the server.
  *
- * v1 limitation: this is a single-process Map. Fine for self-hosting and
- * local dev. For multi-instance production deploys, swap this file's body
- * for a Redis/KV client. The exported interface must stay the same.
+ * User sessions remain single-process in v1. OAuth requests are instead kept
+ * in a signed, short-lived cookie so the GitHub callback survives a process
+ * restart or a different instance.
  */
 import { randomBytes, createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { StarredData } from "../scripts/treemap";
@@ -26,7 +26,6 @@ const COOKIE_NAME = "gitvis_session";
 const STATE_COOKIE = "gitvis_oauth_state";
 
 const sessions = new Map<string, Session>();
-const pendingStates = new Map<string, { createdAt: number; codeVerifier: string }>();
 
 export function signSessionId(sessionId: string): string {
   const h = createHmac("sha256", getSessionSecret()).update(sessionId).digest("hex");
@@ -103,23 +102,37 @@ function pruneExpired(): void {
 export function newOAuthRequest(): {
   state: string;
   codeChallenge: string;
+  cookieValue: string;
 } {
   const state = randomBytes(16).toString("hex");
   const codeVerifier = randomBytes(32).toString("base64url");
   const codeChallenge = createHash("sha256").update(codeVerifier).digest("base64url");
-  pendingStates.set(state, { createdAt: Date.now(), codeVerifier });
-  for (const [key, pending] of pendingStates) {
-    if (Date.now() - pending.createdAt > OAUTH_STATE_TTL_MS) pendingStates.delete(key);
-  }
-  return { state, codeChallenge };
+  const payload = `${state}.${Date.now()}.${codeVerifier}`;
+  const signature = createHmac("sha256", getSessionSecret()).update(payload).digest("hex");
+  return { state, codeChallenge, cookieValue: `${payload}.${signature}` };
 }
 
-export function consumeOAuthState(state: string): string | null {
-  const pending = pendingStates.get(state);
-  if (!pending) return null;
-  pendingStates.delete(state);
-  if (Date.now() - pending.createdAt > OAUTH_STATE_TTL_MS) return null;
-  return pending.codeVerifier;
+export function consumeOAuthState(state: string, cookieValue: string): string | null {
+  const parts = cookieValue.split(".");
+  if (parts.length !== 4) return null;
+  const [cookieState, createdAtValue, codeVerifier, signature] = parts;
+  if (cookieState !== state) return null;
+
+  const createdAt = Number(createdAtValue);
+  const age = Date.now() - createdAt;
+  if (!Number.isFinite(createdAt) || age < 0 || age > OAUTH_STATE_TTL_MS) return null;
+
+  const payload = `${cookieState}.${createdAtValue}.${codeVerifier}`;
+  const expected = createHmac("sha256", getSessionSecret()).update(payload).digest("hex");
+  try {
+    const actualBytes = Buffer.from(signature, "hex");
+    const expectedBytes = Buffer.from(expected, "hex");
+    if (actualBytes.length !== expectedBytes.length) return null;
+    if (!timingSafeEqual(actualBytes, expectedBytes)) return null;
+  } catch {
+    return null;
+  }
+  return codeVerifier;
 }
 
 export const SESSION_COOKIE_NAME = COOKIE_NAME;

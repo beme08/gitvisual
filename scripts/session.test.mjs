@@ -9,8 +9,10 @@ const {
   destroySession,
   getCachedStars,
   getSession,
+  newOAuthRequest,
   reserveStarsFetch,
   signSessionId,
+  consumeOAuthState,
   verifySignedSessionId,
 } = await import("../src/server/session.ts");
 
@@ -34,6 +36,19 @@ test("signed session ids reject tampering", () => {
   assert.equal(verifySignedSessionId(signed), sessionId);
   assert.equal(verifySignedSessionId(`${signed.slice(0, -1)}0`), null);
   destroySession(sessionId);
+});
+
+test("OAuth request cookies carry a signed PKCE verifier", () => {
+  const request = newOAuthRequest();
+  const verifier = consumeOAuthState(request.state, request.cookieValue);
+
+  assert.ok(verifier);
+  assert.ok(verifier.length >= 43);
+  assert.equal(consumeOAuthState(`${request.state}x`, request.cookieValue), null);
+
+  const last = request.cookieValue.at(-1);
+  const tampered = `${request.cookieValue.slice(0, -1)}${last === "0" ? "1" : "0"}`;
+  assert.equal(consumeOAuthState(request.state, tampered), null);
 });
 
 test("star caches remain isolated between user sessions", () => {
